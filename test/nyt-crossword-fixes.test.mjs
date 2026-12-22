@@ -141,6 +141,17 @@ describe('typing in place', () => {
     assert.equal(puzzle.announced(), 'T');
     assert.equal(puzzle.heard(1, 1), 'T, 1 of 4, 1');
   });
+
+  test('does not force a repeat of the same letter, which the page announces too', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.fill('T');
+    await puzzle.settle();
+    puzzle.moveTo(1, 2);
+    await puzzle.settle();
+    puzzle.fill('T');
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), 'T');
+  });
 });
 
 describe('slash key', () => {
@@ -154,13 +165,39 @@ describe('slash key', () => {
     assert.deepEqual(puzzle.pageKeys, []);
   });
 
-  test('is left to the page when a modifier is held', async () => {
+  test('speaks again on the same clue, even though the words are the same', async () => {
+    const puzzle = await startPuzzle();
+    const spoken = [];
+    for (const column of [1, 1, 2]) {
+      puzzle.moveTo(1, column);
+      puzzle.press('/');
+      await puzzle.settle();
+      spoken.push(puzzle.announced());
+    }
+    const words = '1 across, Sharp-tasting. blank, blank, blank, blank';
+    assert.deepEqual(spoken.map(text => text.trim()), [words, words, words]);
+    // VoiceOver ignores an announcement that is identical to the one before it.
+    assert.notEqual(spoken[1], spoken[0]);
+    assert.notEqual(spoken[2], spoken[1]);
+  });
+
+  test('works while Control is still down from pausing VoiceOver', async () => {
     const puzzle = await startPuzzle();
     puzzle.press('/', { ctrlKey: true });
     await puzzle.settle();
-    assert.equal(puzzle.announced(), '');
-    assert.deepEqual(puzzle.pageKeys, ['/']);
+    assert.equal(puzzle.announced(), '1 across, Sharp-tasting. blank, blank, blank, blank');
+    assert.deepEqual(puzzle.pageKeys, []);
   });
+
+  for (const modifier of ['metaKey', 'altKey', 'shiftKey']) {
+    test(`is left to the page with ${modifier}`, async () => {
+      const puzzle = await startPuzzle();
+      puzzle.press('/', { [modifier]: true });
+      await puzzle.settle();
+      assert.equal(puzzle.announced(), '');
+      assert.deepEqual(puzzle.pageKeys, ['/']);
+    });
+  }
 });
 
 describe('Escape and Rebus', () => {

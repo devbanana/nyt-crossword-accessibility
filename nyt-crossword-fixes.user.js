@@ -93,8 +93,10 @@
   // ---- Announcements ------------------------------------------------------
 
   let liveRegion = null;
+  let lastAnnounced = '';
 
-  const announce = text => {
+  /** Speak some text. VoiceOver ignores text identical to the last, so a repeat gets a no-break space added. */
+  const announce = (text, { repeat = true } = {}) => {
     if (!liveRegion?.isConnected) {
       liveRegion = document.createElement('div');
       liveRegion.setAttribute('aria-live', 'assertive');
@@ -102,9 +104,10 @@
         'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
       document.body.append(liveRegion);
     }
-    // Clear first so that repeating the same text is still a change.
+    const next = repeat && text === lastAnnounced ? `${text}\u00A0` : text;
+    lastAnnounced = next;
     liveRegion.textContent = '';
-    setTimeout(() => { liveRegion.textContent = text; }, 50);
+    setTimeout(() => { liveRegion.textContent = next; }, 50);
   };
 
   // ---- Grid focus ---------------------------------------------------------
@@ -164,7 +167,8 @@
     // If a move follows, the next square speaks instead.
     setTimeout(() => {
       if (cell !== activeCell || !grid?.contains(document.activeElement)) return;
-      announce(newWord ? [info.word, info.clue, placeInWord(info)].filter(Boolean).join(', ') : info.content);
+      if (newWord) announce([info.word, info.clue, placeInWord(info)].filter(Boolean).join(', '));
+      else announce(info.content, { repeat: false }); // the page announces letters too
     }, 60);
   };
 
@@ -285,7 +289,8 @@
   };
 
   window.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    // Control is allowed: it pauses VoiceOver, so it may still be down when the next key is pressed.
+    if (event.metaKey || event.altKey || event.shiftKey) return;
     const { target, key } = event;
     if (!(target instanceof Element)) return;
 

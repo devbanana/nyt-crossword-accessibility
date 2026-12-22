@@ -18,7 +18,7 @@ This is an unofficial project and is not affiliated with The New York Times.
 
 The page's own keys, such as the arrow keys, work as usual. The script adds these:
 
-- **Slash:** hear the current clue and the letters you have so far.
+- **Slash:** hear the current clue and the letters you have so far. Press it again to hear them again.
 - **Escape on the grid:** open Rebus, to enter more than one letter in a square. On a solved puzzle, where Rebus is locked, you hear what is in the square instead.
 - **Escape or Enter in the Rebus field:** close Rebus and go back to the grid.
 
