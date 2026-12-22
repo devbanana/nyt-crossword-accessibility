@@ -66,10 +66,20 @@ export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}
   const cells = [];
   for (let row = 1; row <= ROWS; row++) {
     for (let column = 1; column <= COLUMNS; column++) {
-      const element = document.createElementNS(SVG, 'rect');
+      const element = document.createElementNS(SVG, 'g');
       element.id = `cell-${row}-${column}`;
       element.setAttribute('role', 'gridcell');
-      cells.push({ element, row, column, rendered: {} });
+      // As on the real page, the printed number and the letter are text inside the square.
+      const number = row === 1 ? DOWN[column - 1][0] : column === 1 ? ACROSS[row - 1][0] : null;
+      const letter = document.createElementNS(SVG, 'text');
+      element.append(document.createElementNS(SVG, 'rect'));
+      if (number) {
+        const text = document.createElementNS(SVG, 'text');
+        text.textContent = number;
+        element.append(text);
+      }
+      element.append(letter);
+      cells.push({ element, letter, row, column, rendered: {} });
     }
   }
   grid.append(...cells.map(cell => cell.element));
@@ -86,6 +96,7 @@ export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}
       for (const [name, value] of Object.entries(next)) {
         if (cell.rendered[name] !== value) cell.element.setAttribute(name, value);
       }
+      cell.letter.textContent = state.letters[`${cell.row},${cell.column}`] ?? '';
       cell.rendered = next;
     }
   };
@@ -153,7 +164,14 @@ export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}
       );
     },
 
-    label: (row, column) => cellAt(row, column).getAttribute('aria-label'),
+    /** Everything a screen reader finds in a square: its label, then any text inside that is not hidden. */
+    heard(row, column) {
+      const cell = cellAt(row, column);
+      const texts = [...cell.children]
+        .filter(child => child.getAttribute('aria-hidden') !== 'true')
+        .map(child => child.textContent);
+      return [cell.getAttribute('aria-label'), ...texts].filter(Boolean).join(', ');
+    },
 
     /** What the script last announced, or an empty string. */
     announced: () => document.querySelector('[aria-live="assertive"]')?.textContent ?? '',

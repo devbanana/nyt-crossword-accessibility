@@ -40,7 +40,7 @@ describe('switching direction', () => {
     puzzle.moveTo(2, 1);
     await puzzle.settle();
     assert.equal(puzzle.announced(), '');
-    assert.equal(puzzle.label(2, 1), 'blank, 2 of 3, 1 down, 2,000 pounds, row 2, column 1');
+    assert.equal(puzzle.heard(2, 1), 'blank, 2 of 3, 1 down, 2,000 pounds, row 2, column 1, 5');
   });
 
   test('stays quiet when focus is outside the grid', async () => {
@@ -52,37 +52,66 @@ describe('switching direction', () => {
   });
 });
 
-describe('square labels', () => {
-  test('put the letter first and the clue after it', async () => {
+describe('what a square says', () => {
+  test('puts the letter first and the clue after it', async () => {
     const puzzle = openPuzzle();
     await puzzle.settle();
-    assert.equal(puzzle.label(1, 2), 'blank, 2 of 4, 1 across, Sharp-tasting, row 1, column 2');
+    assert.equal(puzzle.heard(1, 2), 'blank, 2 of 4, 1 across, Sharp-tasting, row 1, column 2, 2');
   });
 
-  test('leave out the constructor\'s note', async () => {
+  test('leaves out the constructor\'s note', async () => {
     const puzzle = openPuzzle({ note: 'This puzzle has a theme, or does it?' });
     await puzzle.settle();
-    assert.equal(puzzle.label(1, 2), 'blank, 2 of 4, 1 across, Sharp-tasting, row 1, column 2');
+    assert.equal(puzzle.heard(1, 2), 'blank, 2 of 4, 1 across, Sharp-tasting, row 1, column 2, 2');
   });
 
-  test('are short when moving inside a word', async () => {
+  test('is short when moving inside a word', async () => {
     const puzzle = await startPuzzle();
     puzzle.moveTo(1, 2);
     await puzzle.settle();
-    assert.equal(puzzle.label(1, 2), 'blank, 2 of 4');
+    assert.equal(puzzle.heard(1, 2), 'blank, 2 of 4, 2');
   });
 
-  test('are full when moving to a new word', async () => {
+  test('is full when moving to a new word', async () => {
     const puzzle = await startPuzzle();
     puzzle.moveTo(3, 1);
     await puzzle.settle();
-    assert.equal(puzzle.label(3, 1), "blank, 1 of 4, 6 across, You're up!, row 3, column 1");
+    assert.equal(puzzle.heard(3, 1), "blank, 1 of 4, 6 across, You're up!, row 3, column 1, 6");
   });
 
-  test('are left alone when the page\'s wording is not recognized', async () => {
+  test('ends with the printed number and does not repeat the letter', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.fill('T');
+    puzzle.moveTo(1, 2);
+    puzzle.moveTo(1, 1);
+    await puzzle.settle();
+    assert.equal(puzzle.heard(1, 1), 'T, 1 of 4, 1');
+  });
+
+  test('has no number when none is printed, even if the answer is a digit', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.moveTo(2, 1);
+    puzzle.moveTo(2, 2);
+    await puzzle.settle();
+    assert.equal(puzzle.heard(2, 2), 'blank, 2 of 4');
+    puzzle.fill('5');
+    await puzzle.settle();
+    assert.equal(puzzle.heard(2, 2), '5, 2 of 4');
+  });
+
+  test('is never an empty cell, which VoiceOver would call "blank"', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.moveTo(2, 2);
+    await puzzle.settle();
+    const readable = [...puzzle.cellAt(2, 2).children]
+      .filter(child => child.getAttribute('aria-hidden') !== 'true' && child.textContent);
+    assert.equal(readable.length, 1);
+  });
+
+  test('is left alone when the page\'s wording is not recognized', async () => {
     const puzzle = openPuzzle({ label: ({ row, column }) => `New wording ${row} ${column}` });
     await puzzle.settle();
-    assert.equal(puzzle.label(1, 2), 'New wording 1 2');
+    assert.equal(puzzle.heard(1, 2), 'New wording 1 2, 2');
   });
 });
 
@@ -110,7 +139,7 @@ describe('typing in place', () => {
     puzzle.fill('T');
     await puzzle.settle();
     assert.equal(puzzle.announced(), 'T');
-    assert.equal(puzzle.label(1, 1), 'T, 1 of 4');
+    assert.equal(puzzle.heard(1, 1), 'T, 1 of 4, 1');
   });
 });
 

@@ -31,8 +31,8 @@
 
   /** cell -> parsed page label */
   const parsed = new WeakMap();
-  /** cell -> the label this script last wrote */
-  const written = new WeakMap();
+  /** cell -> the text element this script put in it */
+  const spoken = new WeakMap();
 
   const parseLabel = text => {
     const m = PAGE_LABEL.exec(text);
@@ -52,10 +52,10 @@
     return { ...info, content: content.join(', ') || 'blank', extra: extra.join(', ') };
   };
 
-  /** Current facts about a cell. Re-parses only when the page changed the label. */
+  /** Current facts about a cell. It only has a label when the page has written a new one. */
   const infoFor = cell => {
-    const label = cell.getAttribute('aria-label') ?? '';
-    if (label !== written.get(cell)) parsed.set(cell, parseLabel(label));
+    const label = cell.getAttribute('aria-label');
+    if (label !== null) parsed.set(cell, parseLabel(label));
     return parsed.get(cell) ?? null;
   };
 
@@ -67,10 +67,27 @@
     [shortLabel(i), i.word, i.clue, i.row && `row ${i.row}`, i.column && `column ${i.column}`]
       .filter(Boolean).join(', ');
 
-  const writeLabel = (cell, text) => {
-    if (cell.getAttribute('aria-label') === text) return;
-    written.set(cell, text);
-    cell.setAttribute('aria-label', text);
+  // VoiceOver reads a square's label and then the text inside it, which is the printed number and the
+  // letter again, or "blank" (its own word) if there is no text. So instead of a label, each square gets
+  // one invisible piece of text, and everything else in it is hidden from screen readers.
+  const writeLabel = (cell, label) => {
+    let element = spoken.get(cell);
+    if (!element) {
+      element = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      element.setAttribute('font-size', '1');
+      element.style.cssText = 'opacity:0;pointer-events:none;user-select:none';
+      spoken.set(cell, element);
+    }
+    if (element.parentNode !== cell) cell.append(element);
+    const others = [...cell.children].filter(child => child !== element);
+    for (const child of others) child.setAttribute('aria-hidden', 'true');
+
+    // A square with a printed number has two texts, the number and then the letter. Others have only the letter.
+    const texts = others.filter(child => child.localName === 'text');
+    const number = texts.length > 1 && texts[0].textContent.trim();
+    const text = number ? `${label}, ${number}` : label;
+    if (element.textContent !== text) element.textContent = text;
+    cell.removeAttribute('aria-label');
   };
 
   // ---- Announcements ------------------------------------------------------
@@ -140,7 +157,7 @@
     if (!info) return;
     const newWord = info.word !== activeWord;
     const text = shortLabel(info);
-    if (!newWord && text === activeText) return;
+    if (!newWord && text === activeText) return cell.removeAttribute('aria-label');
     writeLabel(cell, newWord ? fullLabel(info) : text);
     activeWord = info.word;
     activeText = text;
@@ -165,7 +182,7 @@
       }
     }
     for (const cell of relabel) {
-      if (cell.getAttribute('aria-label') === written.get(cell)) continue;
+      if (!cell.hasAttribute('aria-label')) continue;
       if (cell === activeCell) onActiveCellChanged(cell);
       else {
         const info = infoFor(cell);

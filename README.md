@@ -7,6 +7,8 @@ This is an unofficial project and is not affiliated with The New York Times.
 ## What it changes
 
 - **The letter comes first.** The page normally reads the whole clue before telling you what is in a square. With this script you hear the letter, or "blank", first.
+- **The letter is read only once.** The page also has the letter as text inside each square, so VoiceOver can read it again after the label. The script hides that repeat.
+- **The printed number comes last.** If a square has a number printed in its corner, you hear it at the end, such as "blank, 2 of 4, 14". That means a word with that number starts there.
 - **Moving inside a word is brief.** You hear only the square and where you are, such as "H, 1 of 4". The full clue is read when you enter a new word.
 - **Switching direction tells you where you are.** You hear the new word, its clue, your position and the number of letters, such as "13 down, (clue), 3 of 7".
 - **Constructor's notes are not repeated.** On puzzles with a note, the page adds the whole note to every square. The script leaves it out.
