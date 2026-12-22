@@ -181,15 +181,7 @@ describe('slash key', () => {
     assert.notEqual(spoken[2], spoken[1]);
   });
 
-  test('works while Control is still down from pausing VoiceOver', async () => {
-    const puzzle = await startPuzzle();
-    puzzle.press('/', { ctrlKey: true });
-    await puzzle.settle();
-    assert.equal(puzzle.announced(), '1 across, Sharp-tasting. blank, blank, blank, blank');
-    assert.deepEqual(puzzle.pageKeys, []);
-  });
-
-  for (const modifier of ['metaKey', 'altKey', 'shiftKey']) {
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey']) {
     test(`is left to the page with ${modifier}`, async () => {
       const puzzle = await startPuzzle();
       puzzle.press('/', { [modifier]: true });

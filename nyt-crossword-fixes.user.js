@@ -289,8 +289,7 @@
   };
 
   window.addEventListener('keydown', event => {
-    // Control is allowed: it pauses VoiceOver, so it may still be down when the next key is pressed.
-    if (event.metaKey || event.altKey || event.shiftKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const { target, key } = event;
     if (!(target instanceof Element)) return;
 
