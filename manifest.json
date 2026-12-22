@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "NYT Crossword Screen Reader Fixes",
+  "version": "1.0.0",
+  "description": "Letter-first square labels, aria-activedescendant grid focus, and Escape for Rebus.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.nytimes.com/crosswords/*", "https://www.nytimes.com/games/bonus/*"],
+      "js": ["nyt-crossword-fixes.user.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ]
+}

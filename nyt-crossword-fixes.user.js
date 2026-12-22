@@ -1,0 +1,292 @@
+// ==UserScript==
+// @name         NYT Crossword Screen Reader Fixes
+// @namespace    https://github.com/devbanana
+// @version      1.0.0
+// @description  Letter-first square labels, aria-activedescendant grid focus, and Escape for Rebus.
+// @match        https://www.nytimes.com/crosswords/*
+// @match        https://www.nytimes.com/games/bonus/*
+// @run-at       document-start
+// @inject-into  page
+// @grant        none
+// ==/UserScript==
+
+(() => {
+  'use strict';
+
+  // ---- Settings -----------------------------------------------------------
+
+  /** Keep focus on the grid and move aria-activedescendant, not focus. */
+  const USE_ACTIVE_DESCENDANT = true;
+
+  /** Key that speaks the current clue and the word so far. */
+  const CLUE_KEY = '/';
+
+  // ---- Square labels ------------------------------------------------------
+
+  // The page's own label puts the clue before the letter:
+  //   Across 5, <clue>, Answer: 4 letters, Letter: 1, H, row 1, column 7
+  // Puzzles with a constructor's note repeat the whole note in every square:
+  //   Across 5, <clue>, Notes: <note>, Answer: 4 letters, Letter: 1, blank, row 1, column 7
+  const PAGE_LABEL = /^(Across|Down) (\w+), ([\s\S]*), Answer: (\d+) letters?(?:, ([\s\S]*))?$/;
+
+  /** cell -> parsed page label */
+  const parsed = new WeakMap();
+  /** cell -> the label this script last wrote */
+  const written = new WeakMap();
+
+  const parseLabel = text => {
+    const m = PAGE_LABEL.exec(text);
+    if (!m) return null;
+    const [, direction, number, clueAndNote, length, rest = ''] = m;
+    const clue = clueAndNote.split(', Notes: ')[0];
+    const info = { word: `${number} ${direction.toLowerCase()}`, clue, length: Number(length) };
+
+    // What is left is the position, the letter if there is one, the row and column, then any status.
+    const content = [];
+    const extra = [];
+    for (const part of rest.split(', ').filter(Boolean)) {
+      const field = /^(Letter:|row|column) (\d+)$/.exec(part);
+      if (field) info[{ 'Letter:': 'position', row: 'row', column: 'column' }[field[1]]] = Number(field[2]);
+      else (info.row ? extra : content).push(part);
+    }
+    return { ...info, content: content.join(', ') || 'blank', extra: extra.join(', ') };
+  };
+
+  /** Current facts about a cell. Re-parses only when the page changed the label. */
+  const infoFor = cell => {
+    const label = cell.getAttribute('aria-label') ?? '';
+    if (label !== written.get(cell)) parsed.set(cell, parseLabel(label));
+    return parsed.get(cell) ?? null;
+  };
+
+  const placeInWord = i => i.position && `${i.position} of ${i.length}`;
+
+  const shortLabel = i => [i.content, i.extra, placeInWord(i)].filter(Boolean).join(', ');
+
+  const fullLabel = i =>
+    [shortLabel(i), i.word, i.clue, i.row && `row ${i.row}`, i.column && `column ${i.column}`]
+      .filter(Boolean).join(', ');
+
+  const writeLabel = (cell, text) => {
+    if (cell.getAttribute('aria-label') === text) return;
+    written.set(cell, text);
+    cell.setAttribute('aria-label', text);
+  };
+
+  // ---- Announcements ------------------------------------------------------
+
+  let liveRegion = null;
+
+  const announce = text => {
+    if (!liveRegion?.isConnected) {
+      liveRegion = document.createElement('div');
+      liveRegion.setAttribute('aria-live', 'assertive');
+      liveRegion.style.cssText =
+        'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+      document.body.append(liveRegion);
+    }
+    // Clear first so that repeating the same text is still a change.
+    liveRegion.textContent = '';
+    setTimeout(() => { liveRegion.textContent = text; }, 50);
+  };
+
+  // ---- Grid focus ---------------------------------------------------------
+
+  const CELL = '[role="gridcell"]';
+  const GRID = '#xwd-board [role="grid"]';
+  const nativeFocus = SVGElement.prototype.focus;
+
+  let grid = null;
+  let activeCell = null;
+  let activeWord = null;
+  let activeText = null;
+
+  const isCell = el => el instanceof SVGElement && el.matches(CELL) && !!el.closest(GRID);
+
+  /** Make a cell current: short label inside the same word, full label in a new one. */
+  const activate = cell => {
+    if (cell === activeCell) return onActiveCellChanged(cell);
+    const info = infoFor(cell);
+    if (info) {
+      writeLabel(cell, info.word === activeWord ? shortLabel(info) : fullLabel(info));
+      activeWord = info.word;
+      activeText = shortLabel(info);
+    }
+    activeCell = cell;
+    if (USE_ACTIVE_DESCENDANT) grid?.setAttribute('aria-activedescendant', cell.id);
+  };
+
+  const focusCell = (cell, options) => {
+    if (!grid?.contains(cell)) attach(cell.closest(GRID));
+    activate(cell);
+    if (!USE_ACTIVE_DESCENDANT) nativeFocus.call(cell, options);
+    else if (document.activeElement !== grid) nativeFocus.call(grid, { preventScroll: true });
+  };
+
+  // The page moves by calling focus() on the next square. Send that to the grid.
+  SVGElement.prototype.focus = function focus(options) {
+    if (isCell(this)) focusCell(this, options);
+    else nativeFocus.call(this, options);
+  };
+
+  // Anything else that focuses a square directly gets the same treatment.
+  document.addEventListener('focusin', event => {
+    if (USE_ACTIVE_DESCENDANT && isCell(event.target)) focusCell(event.target);
+  }, true);
+
+  /** The current square changed without a move: direction switch, or a letter typed or erased in place. */
+  const onActiveCellChanged = cell => {
+    const info = infoFor(cell);
+    if (!info) return;
+    const newWord = info.word !== activeWord;
+    const text = shortLabel(info);
+    if (!newWord && text === activeText) return;
+    writeLabel(cell, newWord ? fullLabel(info) : text);
+    activeWord = info.word;
+    activeText = text;
+    // If a move follows, the next square speaks instead.
+    setTimeout(() => {
+      if (cell !== activeCell || !grid?.contains(document.activeElement)) return;
+      announce(newWord ? [info.word, info.clue, placeInWord(info)].filter(Boolean).join(', ') : info.content);
+    }, 60);
+  };
+
+  const onGridMutations = records => {
+    const relabel = new Set();
+    for (const { type, target, attributeName, addedNodes } of records) {
+      if (type === 'childList') {
+        for (const node of addedNodes) {
+          if (node instanceof SVGElement && node.matches(CELL)) relabel.add(node);
+        }
+      } else if (target.matches(CELL)) {
+        if (attributeName === 'aria-label') relabel.add(target);
+        else if (attributeName === 'tabindex') target.removeAttribute('tabindex');
+        else if (target.getAttribute('aria-selected') === 'true' && target !== activeCell) activate(target);
+      }
+    }
+    for (const cell of relabel) {
+      if (cell.getAttribute('aria-label') === written.get(cell)) continue;
+      if (cell === activeCell) onActiveCellChanged(cell);
+      else {
+        const info = infoFor(cell);
+        if (info) writeLabel(cell, fullLabel(info));
+      }
+    }
+  };
+
+  const gridObserver = new MutationObserver(onGridMutations);
+
+  function attach(next) {
+    if (!next || next === grid) return;
+    gridObserver.disconnect();
+    grid = next;
+    activeCell = activeWord = activeText = null;
+
+    const cells = [...grid.querySelectorAll(CELL)];
+    const focused = cells.find(c => c === document.activeElement);
+    const selected = focused ?? cells.find(c => c.getAttribute('aria-selected') === 'true');
+
+    for (const cell of cells) {
+      const info = infoFor(cell);
+      if (info) writeLabel(cell, fullLabel(info));
+    }
+    if (USE_ACTIVE_DESCENDANT) {
+      grid.setAttribute('tabindex', '0');
+      grid.style.outline = 'none';
+    }
+    if (focused) focusCell(focused);
+    else if (selected) activate(selected);
+    if (USE_ACTIVE_DESCENDANT) cells.forEach(c => c.removeAttribute('tabindex'));
+
+    gridObserver.observe(grid, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['aria-label', 'aria-selected', ...(USE_ACTIVE_DESCENDANT ? ['tabindex'] : [])],
+    });
+  }
+
+  const findGrid = () => {
+    if (!grid?.isConnected) attach(document.querySelector(GRID));
+  };
+  new MutationObserver(findGrid).observe(document, { subtree: true, childList: true });
+  findGrid();
+
+  // ---- Keys ---------------------------------------------------------------
+
+  const rebusInput = () => document.getElementById('rebus-input');
+
+  const rebusButton = () =>
+    [...document.querySelectorAll('main button')].find(b => b.textContent.trim() === 'Rebus');
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  const waitForRebusInput = async () => {
+    for (let i = 0; i < 20; i++) {
+      const input = rebusInput();
+      if (input) return input;
+      await wait(25);
+    }
+    return null;
+  };
+
+  const openRebus = async () => {
+    const button = rebusButton();
+    if (!button) return announce('No Rebus button on this puzzle');
+    button.click();
+    const input = await waitForRebusInput();
+    if (!input) return announce('Rebus did not open');
+    if (input.disabled) {
+      // A solved puzzle locks the field, so just read it and close it again.
+      button.click();
+      return announce(`${input.value || 'blank'}, puzzle is locked`);
+    }
+    if (document.activeElement !== input) input.focus();
+  };
+
+  /** The page handles the key that closes Rebus. This makes sure it closed and focus is back on the grid. */
+  const afterRebusClose = async key => {
+    await wait(100);
+    if (rebusInput()) {
+      if (key !== 'Escape') return;
+      rebusButton()?.click();
+      await wait(100);
+    }
+    if (!rebusInput() && activeCell?.isConnected && !grid.contains(document.activeElement)) {
+      activeCell.focus();
+    }
+  };
+
+  const speakClue = () => {
+    const info = activeCell && infoFor(activeCell);
+    if (!info) return;
+    const letters = [...grid.querySelectorAll(CELL)]
+      .map(infoFor)
+      .filter(i => i?.word === info.word)
+      .sort((a, b) => a.position - b.position)
+      .map(i => i.content);
+    announce(`${info.word}, ${info.clue}. ${letters.join(', ')}`);
+  };
+
+  window.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const { target, key } = event;
+    if (!(target instanceof Element)) return;
+
+    if (target.id === 'rebus-input') {
+      if (key === 'Escape' || key === 'Enter') afterRebusClose(key);
+      return;
+    }
+
+    const onBoard = !!target.closest(GRID) || (target.matches('main') && !!activeCell?.isConnected);
+    const action =
+      onBoard && !rebusInput() && key === 'Escape' ? openRebus
+      : onBoard && !rebusInput() && key === CLUE_KEY ? speakClue
+      : null;
+    if (!action) return;
+
+    // Runs before the page's own handler, which would move focus to the toolbar.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    action();
+  }, true);
+})();

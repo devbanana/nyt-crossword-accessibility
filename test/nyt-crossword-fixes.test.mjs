@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, test } from 'node:test';
+import { openPuzzle } from './puzzle.mjs';
+
+/** Open a puzzle with the first square focused, ready for keys. */
+const startPuzzle = async options => {
+  const puzzle = openPuzzle(options);
+  await puzzle.settle();
+  puzzle.moveTo(1, 1);
+  await puzzle.settle();
+  return puzzle;
+};
+
+describe('switching direction', () => {
+  test('announces the word, the clue, then the position and letter count', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.switchDirection();
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), '1 down, 2,000 pounds, 1 of 3');
+  });
+
+  test('gives the position in the new word, not the old one', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.moveTo(2, 4);
+    await puzzle.settle();
+
+    puzzle.switchDirection();
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), '4 down, Wee one, 2 of 3');
+
+    puzzle.switchDirection();
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), "5 across, Cookie that's often twisted, then dunked, 4 of 4");
+  });
+
+  test('stays quiet when the page also moves, so the new square speaks instead', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.switchDirection();
+    puzzle.moveTo(2, 1);
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), '');
+    assert.equal(puzzle.label(2, 1), 'blank, 2 of 3, 1 down, 2,000 pounds, row 2, column 1');
+  });
+
+  test('stays quiet when focus is outside the grid', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.document.querySelector('button').focus();
+    puzzle.switchDirection();
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), '');
+  });
+});
+
+describe('square labels', () => {
+  test('put the letter first and the clue after it', async () => {
+    const puzzle = openPuzzle();
+    await puzzle.settle();
+    assert.equal(puzzle.label(1, 2), 'blank, 2 of 4, 1 across, Sharp-tasting, row 1, column 2');
+  });
+
+  test('leave out the constructor\'s note', async () => {
+    const puzzle = openPuzzle({ note: 'This puzzle has a theme, or does it?' });
+    await puzzle.settle();
+    assert.equal(puzzle.label(1, 2), 'blank, 2 of 4, 1 across, Sharp-tasting, row 1, column 2');
+  });
+
+  test('are short when moving inside a word', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.moveTo(1, 2);
+    await puzzle.settle();
+    assert.equal(puzzle.label(1, 2), 'blank, 2 of 4');
+  });
+
+  test('are full when moving to a new word', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.moveTo(3, 1);
+    await puzzle.settle();
+    assert.equal(puzzle.label(3, 1), "blank, 1 of 4, 6 across, You're up!, row 3, column 1");
+  });
+
+  test('are left alone when the page\'s wording is not recognized', async () => {
+    const puzzle = openPuzzle({ label: ({ row, column }) => `New wording ${row} ${column}` });
+    await puzzle.settle();
+    assert.equal(puzzle.label(1, 2), 'New wording 1 2');
+  });
+});
+
+describe('grid focus', () => {
+  test('stays on the grid while aria-activedescendant follows the square', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.moveTo(1, 3);
+    await puzzle.settle();
+    assert.equal(puzzle.document.activeElement, puzzle.grid);
+    assert.equal(puzzle.grid.getAttribute('aria-activedescendant'), 'cell-1-3');
+  });
+
+  test('makes the grid the only tab stop', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.moveTo(1, 3);
+    await puzzle.settle();
+    assert.equal(puzzle.grid.getAttribute('tabindex'), '0');
+    assert.equal(puzzle.grid.querySelectorAll('[role="gridcell"][tabindex]').length, 0);
+  });
+});
+
+describe('typing in place', () => {
+  test('announces just the letter', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.fill('T');
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), 'T');
+    assert.equal(puzzle.label(1, 1), 'T, 1 of 4');
+  });
+});
+
+describe('slash key', () => {
+  test('announces the word, the clue and the letters so far', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.fill('T');
+    puzzle.moveTo(1, 2);
+    puzzle.press('/');
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), '1 across, Sharp-tasting. T, blank, blank, blank');
+    assert.deepEqual(puzzle.pageKeys, []);
+  });
+
+  test('is left to the page when a modifier is held', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.press('/', { ctrlKey: true });
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), '');
+    assert.deepEqual(puzzle.pageKeys, ['/']);
+  });
+});
+
+describe('Escape and Rebus', () => {
+  test('Escape on the grid opens Rebus and focuses its field', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.press('Escape');
+    await puzzle.settle();
+    assert.equal(puzzle.document.activeElement.id, 'rebus-input');
+    assert.deepEqual(puzzle.pageKeys, []);
+  });
+
+  for (const key of ['Escape', 'Enter']) {
+    test(`${key} in the Rebus field closes it and returns to the grid`, async () => {
+      const puzzle = await startPuzzle();
+      puzzle.press('Escape');
+      await puzzle.settle();
+      puzzle.press(key);
+      await puzzle.settle();
+      assert.equal(puzzle.document.getElementById('rebus-input'), null);
+      assert.equal(puzzle.document.activeElement, puzzle.grid);
+    });
+  }
+
+  test('a locked Rebus field is read aloud and closed', async () => {
+    const puzzle = await startPuzzle({ lockedRebus: 'TAR' });
+    puzzle.press('Escape');
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), 'TAR, puzzle is locked');
+    assert.equal(puzzle.document.getElementById('rebus-input'), null);
+  });
+
+  test('says so when the puzzle has no Rebus button', async () => {
+    const puzzle = await startPuzzle({ rebusButton: false });
+    puzzle.press('Escape');
+    await puzzle.settle();
+    assert.equal(puzzle.announced(), 'No Rebus button on this puzzle');
+  });
+});
+
+test('the userscript header and the extension manifest agree', () => {
+  const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
+  const manifest = JSON.parse(read('manifest.json'));
+  const header = field =>
+    [...read('nyt-crossword-fixes.user.js').matchAll(new RegExp(`^// @${field} +(.+)$`, 'gm'))]
+      .map(match => match[1]);
+
+  assert.deepEqual(header('name'), [manifest.name]);
+  assert.deepEqual(header('version'), [manifest.version]);
+  assert.deepEqual(header('description'), [manifest.description]);
+  assert.deepEqual(header('match'), manifest.content_scripts[0].matches);
+});

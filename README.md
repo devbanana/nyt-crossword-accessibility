@@ -1,0 +1,70 @@
+# NYT Crossword Screen Reader Fixes
+
+A small script that makes the New York Times crossword on nytimes.com easier to solve with a screen reader. It was developed with VoiceOver.
+
+This is an unofficial project and is not affiliated with The New York Times.
+
+## What it changes
+
+- **The letter comes first.** The page normally reads the whole clue before telling you what is in a square. With this script you hear the letter, or "blank", first.
+- **Moving inside a word is brief.** You hear only the square and where you are, such as "H, 1 of 4". The full clue is read when you enter a new word.
+- **Switching direction tells you where you are.** You hear the new word, its clue, your position and the number of letters, such as "13 down, (clue), 3 of 7".
+- **Constructor's notes are not repeated.** On puzzles with a note, the page adds the whole note to every square. The script leaves it out.
+- **Focus stays on the grid.** The script tells the screen reader which square is current (using `aria-activedescendant`) instead of moving focus from square to square.
+
+## Keys
+
+The page's own keys, such as the arrow keys, work as usual. The script adds these:
+
+- **Slash:** hear the current clue and the letters you have so far.
+- **Escape on the grid:** open Rebus, to enter more than one letter in a square. On a solved puzzle, where Rebus is locked, you hear what is in the square instead.
+- **Escape or Enter in the Rebus field:** close Rebus and go back to the grid.
+
+## Install
+
+Use one of these two methods, not both.
+
+### As a userscript
+
+1. Install a userscript manager, such as Tampermonkey or Violentmonkey. This is a browser extension that runs small scripts like this one on the sites you visit.
+2. Create a new script in it and replace the contents with all of `nyt-crossword-fixes.user.js`.
+3. Save it, then reload the crossword page.
+
+### As a Chrome extension
+
+1. Download this project to a folder you will keep.
+2. In Chrome, go to `chrome://extensions` and turn on Developer mode.
+3. Choose "Load unpacked" and select the folder.
+4. Reload the crossword page.
+
+After updating the files, reload the extension on the `chrome://extensions` page, then reload the crossword.
+
+## Settings
+
+There are two settings near the top of `nyt-crossword-fixes.user.js`:
+
+- `CLUE_KEY`: the key that reads the current clue. The default is slash.
+- `USE_ACTIVE_DESCENDANT`: set this to `false` to move real focus from square to square, as the page does by default. Try this if your screen reader does not follow you around the grid.
+
+## If it stops working
+
+The script depends on the exact wording of the labels the page gives each square, in English. If The New York Times changes that wording, the script leaves the labels it does not recognize alone, so you hear the page's original ones.
+
+If you report a problem, please include your browser, your screen reader, and what you heard compared with what you expected. Reports from NVDA and JAWS users are especially welcome.
+
+## Development
+
+The script has no dependencies. The tests need Node.js, and run it against a small imitation of the crossword page:
+
+```
+npm install
+npm test
+```
+
+The tests cannot tell you how a screen reader will sound, so check changes on a real puzzle too.
+
+When you change the version, change it in both `nyt-crossword-fixes.user.js` and `manifest.json`. A test checks that they match.
+
+## License
+
+MIT. See the `LICENSE` file.
