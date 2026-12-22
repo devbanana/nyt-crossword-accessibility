@@ -192,6 +192,60 @@ describe('slash key', () => {
   }
 });
 
+describe('backslash key', () => {
+  test('returns to the current square from elsewhere on the page', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.moveTo(1, 3);
+    puzzle.document.querySelector('button').focus();
+    puzzle.press('\\');
+    await puzzle.settle();
+    assert.equal(puzzle.document.activeElement, puzzle.grid);
+    assert.equal(puzzle.grid.getAttribute('aria-activedescendant'), 'cell-1-3');
+    assert.deepEqual(puzzle.pageKeys, []);
+  });
+
+  test('returns when nothing has focus', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.document.activeElement.blur();
+    puzzle.press('\\');
+    await puzzle.settle();
+    assert.equal(puzzle.document.activeElement, puzzle.grid);
+  });
+
+  // Moving the VoiceOver cursor to a clue leaves focus on the grid, and focusing it again would do nothing.
+  test('leaves the grid and comes back when the grid already has focus', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.press('\\');
+    assert.notEqual(puzzle.document.activeElement, puzzle.grid);
+    await puzzle.settle();
+    assert.equal(puzzle.document.activeElement, puzzle.grid);
+    assert.deepEqual(puzzle.pageKeys, []);
+  });
+
+  test('can still be typed in the Rebus field', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.press('Escape');
+    await puzzle.settle();
+    puzzle.press('\\');
+    await puzzle.settle();
+    assert.equal(puzzle.document.activeElement.id, 'rebus-input');
+    assert.deepEqual(puzzle.pageKeys, ['\\']);
+  });
+
+  test('does not leave an open dialog, such as the pause screen', async () => {
+    const puzzle = await startPuzzle();
+    const dialog = puzzle.document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.tabIndex = -1;
+    puzzle.document.body.append(dialog);
+    dialog.focus();
+    puzzle.press('\\');
+    await puzzle.settle();
+    assert.equal(puzzle.document.activeElement, dialog);
+  });
+});
+
 describe('Escape and Rebus', () => {
   test('Escape on the grid opens Rebus and focuses its field', async () => {
     const puzzle = await startPuzzle();

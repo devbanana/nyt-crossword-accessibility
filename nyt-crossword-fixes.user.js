@@ -21,6 +21,9 @@
   /** Key that speaks the current clue and the word so far. */
   const CLUE_KEY = '/';
 
+  /** Key that goes back to the current square from anywhere on the page. */
+  const GRID_KEY = '\\';
+
   // ---- Square labels ------------------------------------------------------
 
   // The page's own label puts the clue before the letter:
@@ -288,6 +291,16 @@
     announce(`${info.word}, ${info.clue}. ${letters.join(', ')}`);
   };
 
+  /**
+   * The VoiceOver cursor can move to a clue while focus stays on the grid. Focusing the grid again would
+   * do nothing then, so drop focus first and give the screen reader time to notice.
+   */
+  const returnToGrid = async () => {
+    document.activeElement?.blur();
+    await wait(100);
+    activeCell.focus();
+  };
+
   window.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const { target, key } = event;
@@ -299,9 +312,13 @@
     }
 
     const onBoard = !!target.closest(GRID) || (target.matches('main') && !!activeCell?.isConnected);
+    const canReturn = !!activeCell?.isConnected
+      && !target.matches('input, textarea, select') && !target.isContentEditable
+      && !document.querySelector('[aria-modal="true"]');
     const action =
       onBoard && !rebusInput() && key === 'Escape' ? openRebus
       : onBoard && !rebusInput() && key === CLUE_KEY ? speakClue
+      : canReturn && key === GRID_KEY ? returnToGrid
       : null;
     if (!action) return;
 
