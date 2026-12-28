@@ -237,6 +237,22 @@ describe('backslash key', () => {
   });
 });
 
+describe('keys the page already has', () => {
+  for (const [key, modifiers, does] of [
+    ['Home', {}, 'goes to the first square of the word'],
+    ['End', {}, 'goes to the last square of the word'],
+    ['Escape', { shiftKey: true }, 'pauses the puzzle'],
+  ]) {
+    test(`${modifiers.shiftKey ? 'Shift+' : ''}${key} is left to the page, where it ${does}`, async () => {
+      const puzzle = await startPuzzle();
+      puzzle.press(key, modifiers);
+      await puzzle.settle();
+      assert.deepEqual(puzzle.pageKeys, [key]);
+      assert.equal(puzzle.document.getElementById('rebus-input'), null);
+    });
+  }
+});
+
 describe('Escape and Rebus', () => {
   test('Escape on the grid opens Rebus and focuses its field', async () => {
     const puzzle = await startPuzzle();

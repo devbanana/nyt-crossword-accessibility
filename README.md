@@ -16,7 +16,12 @@ This is an unofficial project and is not affiliated with The New York Times.
 
 ## Keys
 
-The page's own keys, such as the arrow keys, work as usual. The script adds these:
+The page's own keys work as usual. Some of them are easy to miss:
+
+- **Home and End:** go to the first or last square of the word. On a Mac laptop, these are Fn+Left Arrow and Fn+Right Arrow.
+- **Shift+Escape:** pause the puzzle. Leaving the browser also pauses it, but only after 30 seconds, and not at all if the timer is hidden.
+
+The script adds these:
 
 - **Slash:** hear the current clue and the letters you have so far. Press it again to hear them again.
 - **Backslash:** go back to the current square from anywhere on the page, for example after moving the VoiceOver cursor to a clue to read it word by word.
