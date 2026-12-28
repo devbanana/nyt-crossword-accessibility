@@ -37,11 +37,15 @@
   /** cell -> the text element this script put in it */
   const spoken = new WeakMap();
 
+  /** The page's labels hold the clue as HTML, such as "Like <i>Granny Smith</i> apples". This keeps only the words. */
+  const withoutHtml = text =>
+    /[<&]/.test(text) ? new DOMParser().parseFromString(text, 'text/html').body.textContent : text;
+
   const parseLabel = text => {
     const m = PAGE_LABEL.exec(text);
     if (!m) return null;
     const [, direction, number, clueAndNote, length, rest = ''] = m;
-    const clue = clueAndNote.split(', Notes: ')[0];
+    const clue = withoutHtml(clueAndNote.split(', Notes: ')[0]);
     const info = { word: `${number} ${direction.toLowerCase()}`, clue, length: Number(length) };
 
     // What is left is the position, the letter if there is one, the row and column, then any status.

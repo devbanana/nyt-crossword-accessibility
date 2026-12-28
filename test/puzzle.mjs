@@ -20,6 +20,12 @@ const RECTANGLE = {
   },
 };
 
+/** A puzzle with italics in a clue. The page puts the HTML itself in the square's label. */
+export const WITH_ITALICS = {
+  rows: RECTANGLE.rows,
+  clues: { ...RECTANGLE.clues, TART: 'Like <i>Granny Smith</i> apples &amp; lemons' },
+};
+
 /** A puzzle with black squares, shown as #. The first square of STOP and of TAB is in no down word. */
 export const WITH_BLACK_SQUARES = {
   rows: ['STOP', '#ERA', 'TAB#'],

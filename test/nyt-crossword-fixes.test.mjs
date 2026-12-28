@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import { openPuzzle, startPuzzle } from './puzzle.mjs';
+import { openPuzzle, startPuzzle, WITH_ITALICS } from './puzzle.mjs';
 
 describe('switching direction', () => {
   test('announces the word, the clue, then the position and letter count', async () => {
@@ -54,6 +54,15 @@ describe('what a square says', () => {
     const puzzle = openPuzzle({ note: 'This puzzle has a theme, or does it?' });
     await puzzle.settle();
     assert.equal(puzzle.heard(1, 2), 'blank, 2 of 4, 1 across, Sharp-tasting, row 1, column 2, 2');
+  });
+
+  test('leaves out the HTML of a clue with italics', async () => {
+    const puzzle = openPuzzle({ puzzle: WITH_ITALICS });
+    await puzzle.settle();
+    assert.equal(
+      puzzle.heard(1, 2),
+      'blank, 2 of 4, 1 across, Like Granny Smith apples & lemons, row 1, column 2, 2',
+    );
   });
 
   test('is short when moving inside a word', async () => {
