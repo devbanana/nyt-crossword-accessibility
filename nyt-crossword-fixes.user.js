@@ -24,6 +24,9 @@
   /** Key that goes back to the current square from anywhere on the page. */
   const GRID_KEY = '\\';
 
+  /** Key that opens the current clue in a text field, to read by word or letter, or to copy. */
+  const CLUE_FIELD_KEY = '?';
+
   // ---- Square labels ------------------------------------------------------
 
   // The page's own label puts the clue before the letter:
@@ -156,8 +159,17 @@
     else nativeFocus.call(this, options);
   };
 
+  /** The text field holding the clue, while there is one. */
+  let clueField = null;
+
+  const removeClueField = () => {
+    clueField?.remove();
+    clueField = null;
+  };
+
   // Anything else that focuses a square directly gets the same treatment.
   document.addEventListener('focusin', event => {
+    if (grid?.contains(event.target)) removeClueField();
     if (USE_ACTIVE_DESCENDANT && isCell(event.target)) focusCell(event.target);
   }, true);
 
@@ -295,6 +307,31 @@
     announce(`${info.word}, ${info.clue}. ${letters.join(', ')}`);
   };
 
+  // ---- Clue field ---------------------------------------------------------
+
+  /** Screen readers can move through a text field by word and letter, and its text can be copied. */
+  const openClueField = () => {
+    const info = activeCell && infoFor(activeCell);
+    if (!info) return;
+    removeClueField();
+    clueField = document.createElement('input');
+    clueField.type = 'text';
+    clueField.readOnly = true;
+    clueField.value = info.clue;
+    clueField.setAttribute('aria-label', info.word);
+    clueField.style.cssText =
+      'position:fixed;top:8px;left:5%;width:90%;box-sizing:border-box;padding:8px;font-size:18px;z-index:2147483647';
+    // Outside the page's main area, where it takes the arrows and other keys for itself.
+    document.body.append(clueField);
+    clueField.focus();
+    clueField.setSelectionRange(0, 0);
+  };
+
+  const closeClueField = () => {
+    removeClueField();
+    if (activeCell?.isConnected) activeCell.focus();
+  };
+
   /**
    * The VoiceOver cursor can move to a clue while focus stays on the grid. Focusing the grid again would
    * do nothing then, so drop focus first and give the screen reader time to notice.
@@ -306,9 +343,22 @@
   };
 
   window.addEventListener('keydown', event => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
     const { target, key } = event;
     if (!(target instanceof Element)) return;
+
+    // Every key in the clue field is for the browser, except Escape.
+    if (target === clueField) {
+      event.stopImmediatePropagation();
+      if (key === 'Escape') {
+        event.preventDefault();
+        closeClueField();
+      }
+      return;
+    }
+
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // Shift is only for typing this one. Shift+Escape, for one, is the page's own.
+    if (event.shiftKey && key !== CLUE_FIELD_KEY) return;
 
     if (target.id === 'rebus-input') {
       if (key === 'Escape' || key === 'Enter') afterRebusClose(key);
@@ -322,6 +372,7 @@
     const action =
       onBoard && !rebusInput() && key === 'Escape' ? openRebus
       : onBoard && !rebusInput() && key === CLUE_KEY ? speakClue
+      : onBoard && !rebusInput() && key === CLUE_FIELD_KEY ? openClueField
       : canReturn && key === GRID_KEY ? returnToGrid
       : null;
     if (!action) return;
