@@ -1,16 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import { openPuzzle } from './puzzle.mjs';
-
-/** Open a puzzle with the first square focused, ready for keys. */
-const startPuzzle = async options => {
-  const puzzle = openPuzzle(options);
-  await puzzle.settle();
-  puzzle.moveTo(1, 1);
-  await puzzle.settle();
-  return puzzle;
-};
+import { openPuzzle, startPuzzle } from './puzzle.mjs';
 
 describe('switching direction', () => {
   test('announces the word, the clue, then the position and letter count', async () => {

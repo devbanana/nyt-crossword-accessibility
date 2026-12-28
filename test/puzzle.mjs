@@ -1,42 +1,76 @@
 // A small stand-in for the NYT crossword page, just real enough to run the script against.
-//
-//   T A R T
-//   O R E O
-//   N E X T
-//
-// Across words have 4 letters and down words have 3, so the two lengths can't be confused.
 
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
 const SCRIPT = readFileSync(new URL('../nyt-crossword-fixes.user.js', import.meta.url), 'utf8');
 const SVG = 'http://www.w3.org/2000/svg';
-const ROWS = 3;
-const COLUMNS = 4;
 
-const ACROSS = [
-  [1, 'Sharp-tasting'],
-  [5, "Cookie that's often twisted, then dunked"],
-  [6, "You're up!"],
-];
-const DOWN = [
-  [1, '2,000 pounds'],
-  [2, 'Exist'],
-  [3, 'Tyrannosaurus follower'],
-  [4, 'Wee one'],
-];
+// Across words have 4 letters and down words have 3, so the two lengths can't be confused.
+const RECTANGLE = {
+  rows: ['TART', 'OREO', 'NEXT'],
+  clues: {
+    TART: 'Sharp-tasting',
+    OREO: "Cookie that's often twisted, then dunked",
+    NEXT: "You're up!",
+    TON: '2,000 pounds',
+    ARE: 'Exist',
+    REX: 'Tyrannosaurus follower',
+    TOT: 'Wee one',
+  },
+};
+
+/** A puzzle with black squares, shown as #. The first square of STOP and of TAB is in no down word. */
+export const WITH_BLACK_SQUARES = {
+  rows: ['STOP', '#ERA', 'TAB#'],
+  clues: {
+    STOP: 'Red sign',
+    ERA: 'Long time',
+    TAB: 'Bar bill',
+    TEA: 'Drink with scones',
+    ORB: 'Sphere',
+    PA: "Ma's mate",
+  },
+};
+
+/** Number the squares and find the words, each with its list of squares, as [row, column] from 1. */
+const findWords = ({ rows, clues }) => {
+  const open = (row, column) => /[A-Z]/.test(rows[row - 1]?.[column - 1] ?? '#');
+  const words = [];
+  const numbers = {};
+  let number = 0;
+  for (let row = 1; row <= rows.length; row++) {
+    for (let column = 1; column <= rows[0].length; column++) {
+      if (!open(row, column)) continue;
+      for (const [direction, down, right] of [['Across', 0, 1], ['Down', 1, 0]]) {
+        if (open(row - down, column - right) || !open(row + down, column + right)) continue;
+        const squares = [];
+        for (let r = row, c = column; open(r, c); r += down, c += right) squares.push([r, c]);
+        const clue = clues[squares.map(([r, c]) => rows[r - 1][c - 1]).join('')];
+        numbers[`${row},${column}`] ??= ++number;
+        words.push({ direction, number, clue, squares });
+      }
+    }
+  }
+  return { words, numbers, open };
+};
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
  * Open a puzzle with the script running. Rows and columns count from 1, as in the page's labels.
  *
+ * options.puzzle        the words and clues, such as WITH_BLACK_SQUARES
+ * options.clueLists     false for a page without its lists of clues
  * options.note          constructor's note, which the page repeats in every label
  * options.label         replaces the page's label wording: ({ row, column }) => string
  * options.rebusButton   false for a puzzle without a Rebus button
  * options.lockedRebus   the letters in a solved puzzle's locked Rebus field
  */
-export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}) {
+export function openPuzzle({
+  puzzle = RECTANGLE, clueLists = true, note, label, rebusButton = true, lockedRebus,
+} = {}) {
+  const { words, numbers, open } = findWords(puzzle);
   const { window } = new JSDOM('<!DOCTYPE html><main><div id="xwd-board"></div></main>', {
     url: 'https://www.nytimes.com/crosswords/game/daily',
     runScripts: 'outside-only',
@@ -46,43 +80,79 @@ export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}
 
   const state = { direction: 'Across', row: 1, column: 1, letters: {} };
 
+  const has = (word, row, column) => word.squares.some(([r, c]) => r === row && c === column);
+  const wordAt = (row, column, direction) =>
+    words.find(word => word.direction === direction && has(word, row, column));
+  const selectedWord = () =>
+    wordAt(state.row, state.column, state.direction) ?? words.find(word => has(word, state.row, state.column));
+
+  // Only the squares of the selected word are labeled with its clue. Every other square is labeled with its
+  // across clue, even while solving down, or with its down clue if it has no other.
   const pageLabel = ({ row, column }) => {
-    const across = state.direction === 'Across';
-    const [number, clue] = across ? ACROSS[row - 1] : DOWN[column - 1];
+    const selected = selectedWord();
+    const word = has(selected, row, column) ? selected
+      : wordAt(row, column, 'Across') ?? wordAt(row, column, 'Down');
     return [
-      `${state.direction} ${number}`,
-      clue,
+      `${word.direction} ${word.number}`,
+      word.clue,
       note && `Notes: ${note}`,
-      `Answer: ${across ? COLUMNS : ROWS} letters`,
-      `Letter: ${across ? column : row}`,
+      `Answer: ${word.squares.length} letters`,
+      `Letter: ${word.squares.findIndex(([r, c]) => r === row && c === column) + 1}`,
       state.letters[`${row},${column}`] ?? 'blank',
       `row ${row}`,
       `column ${column}`,
     ].filter(Boolean).join(', ');
   };
 
-  const grid = document.createElementNS(SVG, 'g');
-  grid.setAttribute('role', 'grid');
+  const svgElement = (name, attributes = {}, ...children) => {
+    const element = document.createElementNS(SVG, name);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    element.append(...children);
+    return element;
+  };
+
+  const grid = svgElement('g', { role: 'grid' });
   const cells = [];
-  for (let row = 1; row <= ROWS; row++) {
-    for (let column = 1; column <= COLUMNS; column++) {
-      const element = document.createElementNS(SVG, 'g');
-      element.id = `cell-${row}-${column}`;
+  for (let row = 1; row <= puzzle.rows.length; row++) {
+    const line = svgElement('g', { role: 'row' });
+    for (let column = 1; column <= puzzle.rows[0].length; column++) {
+      const element = svgElement('g', { id: `cell-${row}-${column}` }, svgElement('rect'));
+      line.append(element);
+      if (!open(row, column)) {
+        element.setAttribute('role', 'presentation');
+        element.setAttribute('aria-hidden', 'true');
+        continue;
+      }
       element.setAttribute('role', 'gridcell');
       // As on the real page, the printed number and the letter are text inside the square.
-      const number = row === 1 ? DOWN[column - 1][0] : column === 1 ? ACROSS[row - 1][0] : null;
-      const letter = document.createElementNS(SVG, 'text');
-      element.append(document.createElementNS(SVG, 'rect'));
-      if (number) {
-        const text = document.createElementNS(SVG, 'text');
-        text.textContent = number;
-        element.append(text);
-      }
+      const number = numbers[`${row},${column}`];
+      if (number) element.append(svgElement('text', {}, String(number)));
+      const letter = svgElement('text');
       element.append(letter);
       cells.push({ element, letter, row, column, rendered: {} });
     }
+    grid.append(line);
   }
-  grid.append(...cells.map(cell => cell.element));
+
+  const main = document.querySelector('main');
+  const clueItems = [];
+  if (clueLists) {
+    for (const direction of ['Across', 'Down']) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'xwd__clue-list--wrapper';
+      wrapper.innerHTML = `<h3 class="xwd__clue-list--title">${direction}</h3>
+        <ol class="xwd__clue-list--list" tabindex="0" aria-label="${direction} clues"></ol>`;
+      for (const word of words.filter(w => w.direction === direction)) {
+        const item = document.createElement('li');
+        item.className = 'xwd__clue--li';
+        item.innerHTML = `<span class="xwd__clue--label">${word.number}</span>`
+          + `<span class="xwd__clue--text xwd__clue-format">${word.clue}</span>`;
+        wrapper.querySelector('ol').append(item);
+        clueItems.push({ item, word });
+      }
+      main.append(wrapper);
+    }
+  }
 
   // Like React, only touch an attribute when the page's own value for it changed.
   const render = () => {
@@ -99,15 +169,20 @@ export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}
       cell.letter.textContent = state.letters[`${cell.row},${cell.column}`] ?? '';
       cell.rendered = next;
     }
+    // The page adds a hidden word to the clues of finished answers.
+    for (const { item, word } of clueItems) {
+      const filled = word.squares.every(([r, c]) => state.letters[`${r},${c}`]);
+      const marker = item.querySelector('.visually-hidden');
+      if (!filled) marker?.remove();
+      else if (!marker) item.insertAdjacentHTML('beforeend', '<span class="visually-hidden">, answered</span>');
+    }
   };
 
   const cellAt = (row, column) =>
     cells.find(cell => cell.row === row && cell.column === column).element;
 
   render();
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.append(grid);
-  document.getElementById('xwd-board').append(svg);
+  document.getElementById('xwd-board').append(svgElement('svg', {}, grid));
 
   const closeRebus = () => document.getElementById('rebus-input')?.remove();
   if (rebusButton) {
@@ -118,9 +193,9 @@ export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}
       const input = document.createElement('input');
       input.id = 'rebus-input';
       if (lockedRebus !== undefined) Object.assign(input, { value: lockedRebus, disabled: true });
-      document.querySelector('main').append(input);
+      main.append(input);
     });
-    document.querySelector('main').prepend(button);
+    main.prepend(button);
   }
 
   /** Keys that got past the script to the page. */
@@ -128,6 +203,11 @@ export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}
   document.addEventListener('keydown', event => {
     pageKeys.push(event.key);
     if (event.target.id === 'rebus-input' && event.key === 'Enter') closeRebus();
+  });
+  // Outside the Rebus field, the page takes these keys for itself anywhere in its main area.
+  main.addEventListener('keydown', event => {
+    if (event.target.id === 'rebus-input') return;
+    if (/^(Arrow.*|Home|End|Tab|Enter|Escape|Backspace|Delete| )$/.test(event.key)) event.preventDefault();
   });
 
   return {
@@ -152,14 +232,23 @@ export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}
       render();
     },
 
+    /** The page fills in a whole word, given as "1 across", and ends on the square it started from. */
+    fillWord(name, letters) {
+      const [number, direction] = name.split(' ');
+      const word = words.find(w => w.number === Number(number) && w.direction.toLowerCase() === direction);
+      word.squares.forEach(([row, column], i) => { state.letters[`${row},${column}`] = letters[i]; });
+      render();
+    },
+
     /** The page puts a letter in the current square without moving. */
     fill(letter) {
       state.letters[`${state.row},${state.column}`] = letter;
       render();
     },
 
+    /** Press a key. Returns whether the browser goes on to do what it normally does with that key. */
     press(key, modifiers = {}) {
-      document.activeElement.dispatchEvent(
+      return document.activeElement.dispatchEvent(
         new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }),
       );
     },
@@ -177,3 +266,12 @@ export function openPuzzle({ note, label, rebusButton = true, lockedRebus } = {}
     announced: () => document.querySelector('[aria-live="assertive"]')?.textContent ?? '',
   };
 }
+
+/** Open a puzzle with the first square focused, ready for keys. */
+export const startPuzzle = async options => {
+  const puzzle = openPuzzle(options);
+  await puzzle.settle();
+  puzzle.moveTo(1, 1);
+  await puzzle.settle();
+  return puzzle;
+};
