@@ -25,6 +25,7 @@ The script adds these:
 
 - **Slash:** hear the current clue and the letters you have so far. Press it again to hear them again.
 - **Shift+Slash (question mark):** open the current clue in a text field, to read it by word or letter, or to copy it. Press Escape to close it and go back to the grid.
+- **Apostrophe:** hear the word crossing the current square: how many squares are blank, its clue and then its letters.
 - **Backslash:** go back to the current square from anywhere on the page, for example after moving the VoiceOver cursor to a clue to read it word by word.
 - **Escape on the grid:** open Rebus, to enter more than one letter in a square. On a solved puzzle, where Rebus is locked, you hear what is in the square instead.
 - **Escape or Enter in the Rebus field:** close Rebus and go back to the grid.
@@ -50,10 +51,11 @@ After updating the files, reload the extension on the `chrome://extensions` page
 
 ## Settings
 
-There are four settings near the top of `nyt-crossword-fixes.user.js`:
+There are five settings near the top of `nyt-crossword-fixes.user.js`:
 
 - `CLUE_KEY`: the key that reads the current clue. The default is slash.
 - `CLUE_FIELD_KEY`: the key that opens the current clue in a text field. The default is question mark.
+- `CROSSING_KEY`: the key that reads the crossing word. The default is apostrophe.
 - `GRID_KEY`: the key that goes back to the current square. The default is backslash.
 - `USE_ACTIVE_DESCENDANT`: set this to `false` to move real focus from square to square, as the page does by default. Try this if your screen reader does not follow you around the grid.
 

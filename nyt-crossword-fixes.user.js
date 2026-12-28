@@ -27,6 +27,9 @@
   /** Key that opens the current clue in a text field, to read by word or letter, or to copy. */
   const CLUE_FIELD_KEY = '?';
 
+  /** Key that speaks the word crossing the current square. */
+  const CROSSING_KEY = "'";
+
   // ---- Square labels ------------------------------------------------------
 
   // The page's own label puts the clue before the letter:
@@ -77,6 +80,15 @@
     [shortLabel(i), i.word, i.clue, i.row && `row ${i.row}`, i.column && `column ${i.column}`]
       .filter(Boolean).join(', ');
 
+  /**
+   * The number printed in a square's corner, if any. A square with one has two texts, the number and then
+   * the letter. Others have only the letter.
+   */
+  const printedNumber = cell => {
+    const texts = [...cell.children].filter(child => child.localName === 'text' && child !== spoken.get(cell));
+    return texts.length > 1 ? texts[0].textContent.trim() : '';
+  };
+
   // VoiceOver reads a square's label and then the text inside it, which is the printed number and the
   // letter again, or "blank" (its own word) if there is no text. So instead of a label, each square gets
   // one invisible piece of text, and everything else in it is hidden from screen readers.
@@ -92,9 +104,7 @@
     const others = [...cell.children].filter(child => child !== element);
     for (const child of others) child.setAttribute('aria-hidden', 'true');
 
-    // A square with a printed number has two texts, the number and then the letter. Others have only the letter.
-    const texts = others.filter(child => child.localName === 'text');
-    const number = texts.length > 1 && texts[0].textContent.trim();
+    const number = printedNumber(cell);
     const text = number ? `${label}, ${number}` : label;
     if (element.textContent !== text) element.textContent = text;
     cell.removeAttribute('aria-label');
@@ -307,6 +317,66 @@
     announce(`${info.word}, ${info.clue}. ${letters.join(', ')}`);
   };
 
+  // ---- Crossing words -----------------------------------------------------
+
+  /** Every square by its place, as "row,column". */
+  const squaresByPlace = () => {
+    const squares = new Map();
+    for (const cell of grid.querySelectorAll(CELL)) {
+      const info = infoFor(cell);
+      if (info) squares.set(`${info.row},${info.column}`, { cell, info });
+    }
+    return squares;
+  };
+
+  /** The squares of the word running through a square, in order. There is no word if there is only one. */
+  const wordThrough = (squares, { row, column }, direction) => {
+    const [down, right] = direction === 'down' ? [1, 0] : [0, 1];
+    const at = step => squares.get(`${row + step * down},${column + step * right}`);
+    let start = 0;
+    while (at(start - 1)) start--;
+    const word = [];
+    for (let step = start; at(step); step++) word.push(at(step));
+    return word;
+  };
+
+  /** The clue from the page's lists. A square's own label only has the clue of one of its two words. */
+  const listedClue = (number, direction) => {
+    const list = [...document.querySelectorAll('.xwd__clue-list--wrapper')].find(wrapper =>
+      wrapper.querySelector('.xwd__clue-list--title')?.textContent.trim().toLowerCase() === direction);
+    const item = [...list?.querySelectorAll('.xwd__clue--li') ?? []].find(li =>
+      li.querySelector('.xwd__clue--label')?.textContent.trim() === number);
+    return item?.querySelector('.xwd__clue--text')?.textContent.trim();
+  };
+
+  /** What there is to say about the word crossing a square in the current word, or null if none does. */
+  const crossingWord = (squares, { row, column }, currentDirection) => {
+    const direction = currentDirection === 'across' ? 'down' : 'across';
+    const word = wordThrough(squares, { row, column }, direction);
+    if (word.length < 2) return null;
+    const number = printedNumber(word[0].cell);
+    const letters = word.map(square => square.info.content);
+    return {
+      name: `${number} ${direction}`,
+      clue: listedClue(number, direction),
+      letters,
+      blanks: letters.filter(letter => letter === 'blank').length,
+    };
+  };
+
+  const directionOf = info => info.word.split(' ')[1];
+
+  const speakCrossing = () => {
+    const info = activeCell && infoFor(activeCell);
+    if (!info) return;
+    const crossing = crossingWord(squaresByPlace(), info, directionOf(info));
+    if (!crossing) return announce('No crossing word');
+    const { name, clue, letters, blanks } = crossing;
+    // How much is blank comes first, so the rest can be skipped.
+    const status = blanks ? `${blanks} ${blanks === 1 ? 'blank' : 'blanks'}` : 'filled';
+    announce([name, status, clue, ...letters].filter(Boolean).join(', '));
+  };
+
   // ---- Clue field ---------------------------------------------------------
 
   /** Screen readers can move through a text field by word and letter, and its text can be copied. */
@@ -373,6 +443,7 @@
       onBoard && !rebusInput() && key === 'Escape' ? openRebus
       : onBoard && !rebusInput() && key === CLUE_KEY ? speakClue
       : onBoard && !rebusInput() && key === CLUE_FIELD_KEY ? openClueField
+      : onBoard && !rebusInput() && key === CROSSING_KEY ? speakCrossing
       : canReturn && key === GRID_KEY ? returnToGrid
       : null;
     if (!action) return;
