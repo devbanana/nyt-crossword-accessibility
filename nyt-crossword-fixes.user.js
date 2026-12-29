@@ -30,9 +30,6 @@
   /** Key that speaks the word crossing the current square. */
   const CROSSING_KEY = "'";
 
-  /** Key that speaks every filled word crossing the current word. */
-  const FILLED_CROSSINGS_KEY = '"';
-
   /** Key that turns the crossing sound on or off. */
   const SOUND_KEY = '!';
 
@@ -384,20 +381,6 @@
     announce([name, status, clue, ...letters].filter(Boolean).join(', '));
   };
 
-  const speakFilledCrossings = () => {
-    const info = activeCell && infoFor(activeCell);
-    if (!info) return;
-    const squares = squaresByPlace();
-    const direction = directionOf(info);
-    const filled = wordThrough(squares, info, direction)
-      .map(square => crossingWord(squares, square.info, direction))
-      .filter(crossing => crossing && !crossing.blanks);
-    if (!filled.length) return announce('No filled crossings');
-    const count = `${filled.length} filled ${filled.length === 1 ? 'crossing' : 'crossings'}`;
-    const words = filled.map(({ name, clue, letters }) => [name, clue, ...letters].filter(Boolean).join(', '));
-    announce([count, ...words].join('. '));
-  };
-
   // ---- Crossing sound -----------------------------------------------------
 
   // A short sound says that the word crossing a square is filled, without waiting for any speech.
@@ -529,8 +512,8 @@
     // A letter or digit on the board is part of an answer, with or without Shift.
     if (onBoard && !rebusInput() && /^[\p{L}\p{N}]$/u.test(key)) checkEntry();
 
-    // Shift is only for typing these three. Shift+Escape, for one, is the page's own.
-    if (event.shiftKey && ![CLUE_FIELD_KEY, FILLED_CROSSINGS_KEY, SOUND_KEY].includes(key)) return;
+    // Shift is only for typing these two. Shift+Escape, for one, is the page's own.
+    if (event.shiftKey && ![CLUE_FIELD_KEY, SOUND_KEY].includes(key)) return;
 
     if (target.id === 'rebus-input') {
       if (key === 'Escape' || key === 'Enter') {
@@ -548,7 +531,6 @@
       : onBoard && !rebusInput() && key === CLUE_KEY ? speakClue
       : onBoard && !rebusInput() && key === CLUE_FIELD_KEY ? openClueField
       : onBoard && !rebusInput() && key === CROSSING_KEY ? speakCrossing
-      : onBoard && !rebusInput() && key === FILLED_CROSSINGS_KEY ? speakFilledCrossings
       : onBoard && !rebusInput() && key === SOUND_KEY ? toggleSound
       : canReturn && key === GRID_KEY ? returnToGrid
       : null;
