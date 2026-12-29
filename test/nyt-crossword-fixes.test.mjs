@@ -31,7 +31,7 @@ describe('switching direction', () => {
     puzzle.moveTo(2, 1);
     await puzzle.settle();
     assert.equal(puzzle.announced(), '');
-    assert.equal(puzzle.heard(2, 1), 'blank, 2 of 3, 1 down, 2,000 pounds, row 2, column 1, 5');
+    assert.equal(puzzle.heard(2, 1), '1 down, 2,000 pounds, blank, 2 of 3, row 2, column 1, 5');
   });
 
   test('stays quiet when focus is outside the grid', async () => {
@@ -44,7 +44,7 @@ describe('switching direction', () => {
 });
 
 describe('what a square says', () => {
-  test('puts the letter first and the clue after it', async () => {
+  test('puts the letter first in squares other than the current one', async () => {
     const puzzle = openPuzzle();
     await puzzle.settle();
     assert.equal(puzzle.heard(1, 2), 'blank, 2 of 4, 1 across, Sharp-tasting, row 1, column 2, 2');
@@ -72,11 +72,24 @@ describe('what a square says', () => {
     assert.equal(puzzle.heard(1, 2), 'blank, 2 of 4, 2');
   });
 
-  test('is full when moving to a new word', async () => {
+  test('starts with the clue when moving to a new word', async () => {
     const puzzle = await startPuzzle();
     puzzle.moveTo(3, 1);
     await puzzle.settle();
-    assert.equal(puzzle.heard(3, 1), "blank, 1 of 4, 6 across, You're up!, row 3, column 1, 6");
+    assert.equal(puzzle.heard(3, 1), "6 across, You're up!, blank, 1 of 4, row 3, column 1, 6");
+  });
+
+  test('starts with the clue when entering a word past its first square', async () => {
+    const puzzle = await startPuzzle();
+    puzzle.fillWord('2 down', 'ARE');
+    puzzle.moveTo(3, 2);
+    await puzzle.settle();
+    assert.equal(puzzle.heard(3, 2), "6 across, You're up!, E, 2 of 4, row 3, column 2");
+  });
+
+  test('starts with the clue when the puzzle opens', async () => {
+    const puzzle = await startPuzzle();
+    assert.equal(puzzle.heard(1, 1), '1 across, Sharp-tasting, blank, 1 of 4, row 1, column 1, 1');
   });
 
   test('ends with the printed number and does not repeat the letter', async () => {

@@ -79,9 +79,12 @@
 
   const shortLabel = i => [i.content, i.extra, placeInWord(i)].filter(Boolean).join(', ');
 
-  const fullLabel = i =>
-    [shortLabel(i), i.word, i.clue, i.row && `row ${i.row}`, i.column && `column ${i.column}`]
-      .filter(Boolean).join(', ');
+  const rowAndColumn = i => [i.row && `row ${i.row}`, i.column && `column ${i.column}`];
+
+  const fullLabel = i => [shortLabel(i), i.word, i.clue, ...rowAndColumn(i)].filter(Boolean).join(', ');
+
+  /** On entering a word, the clue comes first, so it is quick to scan from one word to the next. */
+  const newWordLabel = i => [i.word, i.clue, shortLabel(i), ...rowAndColumn(i)].filter(Boolean).join(', ');
 
   /**
    * The number printed in a square's corner, if any. A square with one has two texts, the number and then
@@ -146,13 +149,13 @@
 
   const isCell = el => el instanceof SVGElement && el.matches(CELL) && !!el.closest(GRID);
 
-  /** Make a cell current: short label inside the same word, full label in a new one. */
+  /** Make a cell current: short label inside the same word, clue first in a new one. */
   const activate = cell => {
     if (cell === activeCell) return onActiveCellChanged(cell);
     if (activeCell) checkForSound(cell);
     const info = infoFor(cell);
     if (info) {
-      writeLabel(cell, info.word === activeWord ? shortLabel(info) : fullLabel(info));
+      writeLabel(cell, info.word === activeWord ? shortLabel(info) : newWordLabel(info));
       activeWord = info.word;
       activeText = shortLabel(info);
     }
@@ -194,7 +197,7 @@
     const newWord = info.word !== activeWord;
     const text = shortLabel(info);
     if (!newWord && text === activeText) return cell.removeAttribute('aria-label');
-    writeLabel(cell, newWord ? fullLabel(info) : text);
+    writeLabel(cell, newWord ? newWordLabel(info) : text);
     activeWord = info.word;
     activeText = text;
     // If a move follows, the next square speaks instead.
