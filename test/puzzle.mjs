@@ -107,13 +107,14 @@ const addAudio = window => {
  * options.clueLists     false for a page without its lists of clues
  * options.note          constructor's note, which the page repeats in every label
  * options.label         replaces the page's label wording: ({ row, column }) => string
+ * options.timer         false when the timer is turned off in the puzzle settings
  * options.rebusButton   false for a puzzle without a Rebus button
  * options.lockedRebus   the letters in a solved puzzle's locked Rebus field
  * options.saved         what the browser remembers from an earlier puzzle, from its saved()
  * options.storage       false for a browser that blocks sites from saving anything
  */
 export function openPuzzle({
-  puzzle = RECTANGLE, clueLists = true, note, label, rebusButton = true, lockedRebus,
+  puzzle = RECTANGLE, clueLists = true, note, label, timer = true, rebusButton = true, lockedRebus,
   saved = {}, storage = true,
 } = {}) {
   const { words, numbers, open } = findWords(puzzle);
@@ -237,6 +238,15 @@ export function openPuzzle({
   render();
   document.getElementById('xwd-board').append(svgElement('svg', {}, grid));
 
+  // The page keeps the timer's place in the toolbar, but leaves it empty when the timer is turned off.
+  const timerItem = document.createElement('li');
+  timerItem.className = 'xwd__tool--button xwd__timer--button';
+  if (timer) {
+    timerItem.innerHTML =
+      '<button type="button" aria-label="Timer Pause Button"><div class="timer-count">0:00</div></button>';
+  }
+  main.prepend(timerItem);
+
   /** Put an answer in the current square, then move to the next one in the word, if there is one. */
   const enter = answer => {
     const { squares } = selectedWord();
@@ -330,6 +340,11 @@ export function openPuzzle({
       this.press('Backspace');
       delete state.letters[`${state.row},${state.column}`];
       render();
+    },
+
+    /** Change the time on the timer, given as the page shows it, such as "12:34". */
+    setTime(time) {
+      document.querySelector('.timer-count').textContent = time;
     },
 
     /** How many notes have been heard since the puzzle opened. One sound can have several. */

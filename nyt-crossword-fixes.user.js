@@ -33,6 +33,9 @@
   /** Key that turns the crossing sound on or off. */
   const SOUND_KEY = '!';
 
+  /** Key that speaks the time on the puzzle's timer. */
+  const TIME_KEY = '@';
+
   // ---- Square labels ------------------------------------------------------
 
   // The page's own label puts the clue before the letter:
@@ -463,6 +466,24 @@
     checkForSound(activeCell, { direction: directionOf(info), unlessStill: rebus ? info.content : undefined });
   };
 
+  // ---- Timer --------------------------------------------------------------
+
+  /** A time such as "1:02:05" in words, so it can't be taken for a time of day. */
+  const timeInWords = time => {
+    if (!/^\d+(:\d\d){1,2}$/.test(time)) return time;
+    const [seconds, minutes, hours = 0] = time.split(':').map(Number).reverse();
+    return [[hours, 'hour'], [minutes, 'minute'], [seconds, 'second']]
+      .filter(([count]) => count)
+      .map(([count, unit]) => `${count} ${unit}${count === 1 ? '' : 's'}`)
+      .join(', ') || '0 seconds';
+  };
+
+  const speakTime = () => {
+    // The page leaves the timer out when it is turned off in the puzzle settings.
+    const time = document.querySelector('.xwd__timer--button .timer-count')?.textContent.trim();
+    announce(time ? timeInWords(time) : 'The timer is not showing');
+  };
+
   // ---- Clue field ---------------------------------------------------------
 
   /** Screen readers can move through a text field by word and letter, and its text can be copied. */
@@ -517,8 +538,8 @@
     // A letter or digit on the board is part of an answer, with or without Shift.
     if (onBoard && !rebusInput() && /^[\p{L}\p{N}]$/u.test(key)) checkEntry();
 
-    // Shift is only for typing these two. Shift+Escape, for one, is the page's own.
-    if (event.shiftKey && ![CLUE_FIELD_KEY, SOUND_KEY].includes(key)) return;
+    // Shift is only for typing these three. Shift+Escape, for one, is the page's own.
+    if (event.shiftKey && ![CLUE_FIELD_KEY, SOUND_KEY, TIME_KEY].includes(key)) return;
 
     if (target.id === 'rebus-input') {
       if (key === 'Escape' || key === 'Enter') {
@@ -537,6 +558,7 @@
       : onBoard && !rebusInput() && key === CLUE_FIELD_KEY ? openClueField
       : onBoard && !rebusInput() && key === CROSSING_KEY ? speakCrossing
       : onBoard && !rebusInput() && key === SOUND_KEY ? toggleSound
+      : onBoard && !rebusInput() && key === TIME_KEY ? speakTime
       : canReturn && key === GRID_KEY ? returnToGrid
       : null;
     if (!action) return;
