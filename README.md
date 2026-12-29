@@ -25,7 +25,7 @@ The script adds these:
 
 - **Slash:** hear the current clue and the letters you have so far. Press it again to hear them again.
 - **Shift+Slash (question mark):** open the current clue in a text field, to read it by word or letter, or to copy it. Press Escape to close it and go back to the grid.
-- **Apostrophe:** hear the word crossing the current square: how many squares are blank, its clue and then its letters.
+- **Apostrophe:** hear the word crossing the current square: how many squares are blank, its clue, where you are in it and then its letters.
 - **Shift+1 (exclamation mark):** turn the crossing sound on or off. It is off until you turn it on, and the browser remembers your choice. With it on, you hear a short sound when you move to a square whose crossing word is completely filled in, or when what you type fills it.
 - **Backslash:** go back to the current square from anywhere on the page, for example after moving the VoiceOver cursor to a clue to read it word by word.
 - **Escape on the grid:** open Rebus, to enter more than one letter in a square. On a solved puzzle, where Rebus is locked, you hear what is in the square instead.

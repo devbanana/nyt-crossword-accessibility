@@ -368,6 +368,8 @@
       clue: listedClue(number, direction),
       letters,
       blanks: letters.filter(letter => letter === 'blank').length,
+      position: word.findIndex(({ info }) => info.row === row && info.column === column) + 1,
+      length: word.length,
     };
   };
 
@@ -381,7 +383,7 @@
     const { name, clue, letters, blanks } = crossing;
     // How much is blank comes first, so the rest can be skipped.
     const status = blanks ? `${blanks} ${blanks === 1 ? 'blank' : 'blanks'}` : 'filled';
-    announce([name, status, clue, ...letters].filter(Boolean).join(', '));
+    announce([name, status, clue, placeInWord(crossing), ...letters].filter(Boolean).join(', '));
   };
 
   // ---- Crossing sound -----------------------------------------------------
