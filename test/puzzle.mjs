@@ -64,6 +64,43 @@ const findWords = ({ rows, clues }) => {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
+ * A stand-in for Web Audio, which jsdom does not have. It counts the notes that would be heard. As in a
+ * browser, audio set up before the first key press stays silent until it is resumed after one.
+ */
+const addAudio = window => {
+  const audio = { notes: 0, keyPressed: false };
+  const chainable = own => new Proxy(own, {
+    get: (target, name) => (name in target ? target[name] : name === 'then' ? undefined : () => chainable({})),
+  });
+  window.AudioContext = class AudioContext {
+    constructor() {
+      let waiting = 0;
+      const start = () => { if (this.state === 'running') audio.notes++; else waiting++; };
+      this.state = audio.keyPressed ? 'running' : 'suspended';
+      this.currentTime = 0;
+      this.sampleRate = 48000;
+      this.destination = {};
+      this.resume = async () => {
+        if (!audio.keyPressed) return;
+        this.state = 'running';
+        audio.notes += waiting;
+        waiting = 0;
+      };
+      const node = () => chainable({
+        start, connect: next => next, frequency: chainable({ value: 0 }), gain: chainable({ value: 1 }),
+      });
+      return new Proxy(this, {
+        get: (target, name) => {
+          if (name === 'createBuffer') return (_, length) => ({ getChannelData: () => new Float32Array(length) });
+          return String(name).startsWith('create') ? node : target[name];
+        },
+      });
+    }
+  };
+  return audio;
+};
+
+/**
  * Open a puzzle with the script running. Rows and columns count from 1, as in the page's labels.
  *
  * options.puzzle        the words and clues, such as WITH_BLACK_SQUARES
@@ -72,9 +109,12 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
  * options.label         replaces the page's label wording: ({ row, column }) => string
  * options.rebusButton   false for a puzzle without a Rebus button
  * options.lockedRebus   the letters in a solved puzzle's locked Rebus field
+ * options.saved         what the browser remembers from an earlier puzzle, from its saved()
+ * options.storage       false for a browser that blocks sites from saving anything
  */
 export function openPuzzle({
   puzzle = RECTANGLE, clueLists = true, note, label, rebusButton = true, lockedRebus,
+  saved = {}, storage = true,
 } = {}) {
   const { words, numbers, open } = findWords(puzzle);
   const { window } = new JSDOM('<!DOCTYPE html><main><div id="xwd-board"></div></main>', {
@@ -82,6 +122,13 @@ export function openPuzzle({
     runScripts: 'outside-only',
   });
   const { document } = window;
+  const audio = addAudio(window);
+  for (const [name, value] of Object.entries(saved)) window.localStorage.setItem(name, value);
+  if (!storage) {
+    Object.defineProperty(window, 'localStorage', {
+      get() { throw new window.DOMException('Access is denied for this document.', 'SecurityError'); },
+    });
+  }
   window.eval(SCRIPT);
 
   const state = { direction: 'Across', row: 1, column: 1, letters: {} };
@@ -190,6 +237,16 @@ export function openPuzzle({
   render();
   document.getElementById('xwd-board').append(svgElement('svg', {}, grid));
 
+  /** Put an answer in the current square, then move to the next one in the word, if there is one. */
+  const enter = answer => {
+    const { squares } = selectedWord();
+    const next = squares[squares.findIndex(([r, c]) => r === state.row && c === state.column) + 1];
+    state.letters[`${state.row},${state.column}`] = answer.toUpperCase();
+    if (next) [state.row, state.column] = next;
+    render();
+    cellAt(state.row, state.column).focus();
+  };
+
   const closeRebus = () => document.getElementById('rebus-input')?.remove();
   if (rebusButton) {
     const button = document.createElement('button');
@@ -208,7 +265,10 @@ export function openPuzzle({
   const pageKeys = [];
   document.addEventListener('keydown', event => {
     pageKeys.push(event.key);
-    if (event.target.id === 'rebus-input' && event.key === 'Enter') closeRebus();
+    if (event.target.id === 'rebus-input' && event.key === 'Enter') {
+      closeRebus();
+      if (event.target.value) enter(event.target.value);
+    }
   });
   // Outside the Rebus field, the page takes these keys for itself anywhere in its main area.
   main.addEventListener('keydown', event => {
@@ -254,10 +314,29 @@ export function openPuzzle({
 
     /** Press a key. Returns whether the browser goes on to do what it normally does with that key. */
     press(key, modifiers = {}) {
+      audio.keyPressed = true;
       return document.activeElement.dispatchEvent(
         new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }),
       );
     },
+
+    /** Type a letter in the current square. The page then moves to the next one in the word. */
+    type(letter) {
+      if (this.press(letter.toLowerCase())) enter(letter);
+    },
+
+    /** Erase the current square with Backspace. */
+    erase() {
+      this.press('Backspace');
+      delete state.letters[`${state.row},${state.column}`];
+      render();
+    },
+
+    /** How many notes have been heard since the puzzle opened. One sound can have several. */
+    notes: () => audio.notes,
+
+    /** What the browser has saved for the site, to pass on to another puzzle. */
+    saved: () => ({ ...window.localStorage }),
 
     /** Everything a screen reader finds in a square: its label, then any text inside that is not hidden. */
     heard(row, column) {

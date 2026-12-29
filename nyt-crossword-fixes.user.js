@@ -33,6 +33,9 @@
   /** Key that speaks every filled word crossing the current word. */
   const FILLED_CROSSINGS_KEY = '"';
 
+  /** Key that turns the crossing sound on or off. */
+  const SOUND_KEY = '!';
+
   // ---- Square labels ------------------------------------------------------
 
   // The page's own label puts the clue before the letter:
@@ -149,6 +152,7 @@
   /** Make a cell current: short label inside the same word, full label in a new one. */
   const activate = cell => {
     if (cell === activeCell) return onActiveCellChanged(cell);
+    if (activeCell) checkForSound(cell);
     const info = infoFor(cell);
     if (info) {
       writeLabel(cell, info.word === activeWord ? shortLabel(info) : fullLabel(info));
@@ -394,6 +398,83 @@
     announce([count, ...words].join('. '));
   };
 
+  // ---- Crossing sound -----------------------------------------------------
+
+  // A short sound says that the word crossing a square is filled, without waiting for any speech.
+
+  const SOUND_SETTING = 'nyt-crossword-fixes:crossing-sound';
+
+  // A browser that blocks sites from saving anything throws on any use of localStorage.
+  let soundOn = false;
+  try {
+    soundOn = localStorage.getItem(SOUND_SETTING) === 'on';
+  } catch {}
+
+  let audio = null;
+
+  /** Two quick rising notes. Each one starts and fades smoothly, so it does not click. */
+  const playSound = () => {
+    audio ??= new AudioContext();
+    // Audio set up before the first key press or click starts out suspended.
+    if (audio.state === 'suspended') audio.resume();
+    for (const [pitch, delay, length] of [[880, 0, 0.07], [1320, 0.06, 0.1]]) {
+      const start = audio.currentTime + delay;
+      const tone = audio.createOscillator();
+      const volume = audio.createGain();
+      tone.frequency.value = pitch;
+      volume.gain.setValueAtTime(0.0001, start);
+      volume.gain.exponentialRampToValueAtTime(0.15, start + 0.004);
+      volume.gain.exponentialRampToValueAtTime(0.0001, start + length);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start + length);
+    }
+  };
+
+  const toggleSound = () => {
+    soundOn = !soundOn;
+    try {
+      localStorage.setItem(SOUND_SETTING, soundOn ? 'on' : 'off');
+    } catch {}
+    if (soundOn) playSound();
+    announce(`Crossing sound ${soundOn ? 'on' : 'off'}`);
+  };
+
+  let soundChecks = [];
+  let soundTimer = null;
+
+  /**
+   * Play the sound, once, if any square checked in the next moment has a filled crossing. Typing a letter
+   * checks both its square and the one the page moves on to.
+   */
+  const checkForSound = (cell, { direction, unlessStill } = {}) => {
+    if (!soundOn) return;
+    soundChecks.push({ cell, direction, unlessStill });
+    clearTimeout(soundTimer);
+    // The page has written its new labels by then.
+    soundTimer = setTimeout(() => {
+      const squares = squaresByPlace();
+      const due = soundChecks.some(check => {
+        const info = infoFor(check.cell);
+        if (!info || info.content === check.unlessStill) return false;
+        const crossing = crossingWord(squares, info, check.direction ?? directionOf(info));
+        return !!crossing && !crossing.blanks;
+      });
+      soundChecks = [];
+      if (due) playSound();
+    }, 50);
+  };
+
+  /**
+   * The user is entering something in the current square. The direction is noted now, because the page may
+   * move on to a word going the other way. A Rebus answer only counts if it changes the square.
+   */
+  const checkEntry = ({ rebus = false } = {}) => {
+    const info = activeCell && infoFor(activeCell);
+    if (!info) return;
+    checkForSound(activeCell, { direction: directionOf(info), unlessStill: rebus ? info.content : undefined });
+  };
+
   // ---- Clue field ---------------------------------------------------------
 
   /** Screen readers can move through a text field by word and letter, and its text can be copied. */
@@ -444,15 +525,21 @@
     }
 
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    // Shift is only for typing these two. Shift+Escape, for one, is the page's own.
-    if (event.shiftKey && key !== CLUE_FIELD_KEY && key !== FILLED_CROSSINGS_KEY) return;
+    const onBoard = !!target.closest(GRID) || (target.matches('main') && !!activeCell?.isConnected);
+    // A letter or digit on the board is part of an answer, with or without Shift.
+    if (onBoard && !rebusInput() && /^[\p{L}\p{N}]$/u.test(key)) checkEntry();
+
+    // Shift is only for typing these three. Shift+Escape, for one, is the page's own.
+    if (event.shiftKey && ![CLUE_FIELD_KEY, FILLED_CROSSINGS_KEY, SOUND_KEY].includes(key)) return;
 
     if (target.id === 'rebus-input') {
-      if (key === 'Escape' || key === 'Enter') afterRebusClose(key);
+      if (key === 'Escape' || key === 'Enter') {
+        checkEntry({ rebus: true });
+        afterRebusClose(key);
+      }
       return;
     }
 
-    const onBoard = !!target.closest(GRID) || (target.matches('main') && !!activeCell?.isConnected);
     const canReturn = !!activeCell?.isConnected
       && !target.matches('input, textarea, select') && !target.isContentEditable
       && !document.querySelector('[aria-modal="true"]');
@@ -462,6 +549,7 @@
       : onBoard && !rebusInput() && key === CLUE_FIELD_KEY ? openClueField
       : onBoard && !rebusInput() && key === CROSSING_KEY ? speakCrossing
       : onBoard && !rebusInput() && key === FILLED_CROSSINGS_KEY ? speakFilledCrossings
+      : onBoard && !rebusInput() && key === SOUND_KEY ? toggleSound
       : canReturn && key === GRID_KEY ? returnToGrid
       : null;
     if (!action) return;
