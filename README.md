@@ -21,7 +21,7 @@ The page's own keys work as usual. Some of them are easy to miss:
 - **Home and End:** go to the first or last square of the word. On a Mac laptop, these are Fn+Left Arrow and Fn+Right Arrow.
 - **Shift+Escape:** pause the puzzle. Leaving the browser also pauses it, but only after 30 seconds, and not at all if the timer is hidden.
 
-The script adds these:
+The script adds the keys below. They work while you are on the grid, except for Backslash, which works from anywhere on the page. The names are for a US keyboard. With NVDA or JAWS, the keys only reach the page in focus mode or forms mode.
 
 - **Slash:** hear the current clue and the letters you have so far. Press it again to hear them again.
 - **Shift+Slash (question mark):** open the current clue in a text field, to read it by word or letter, or to copy it. Press Escape to close it and go back to the grid.
@@ -32,24 +32,29 @@ The script adds these:
 - **Escape on the grid:** open Rebus, to enter more than one letter in a square. On a solved puzzle, where Rebus is locked, you hear what is in the square instead.
 - **Escape or Enter in the Rebus field:** close Rebus and go back to the grid.
 
+The punctuation keys in this list no longer type into a square. If an answer needs one, such as an apostrophe, press Escape to open Rebus and type it there.
+
 ## Install
 
 Use one of these two methods, not both.
 
 ### As a userscript
 
-1. Install a userscript manager, such as Tampermonkey or Violentmonkey. This is a browser extension that runs small scripts like this one on the sites you visit.
-2. Create a new script in it and replace the contents with all of `nyt-crossword-fixes.user.js`.
-3. Save it, then reload the crossword page.
+1. Install a userscript manager. This is a browser extension that runs small scripts like this one on the sites you visit. [Tampermonkey](https://www.tampermonkey.net/) works in most browsers.
+2. In Chrome, also allow it to run scripts: go to `chrome://extensions`, open the details of Tampermonkey, and turn on "Allow User Scripts".
+3. Open [the script](https://raw.githubusercontent.com/devbanana/nyt-crossword-fixes/main/nyt-crossword-fixes.user.js). Your userscript manager should offer to install it. If you see only the code, copy all of it, create a new script in your userscript manager, and replace its contents.
+4. Reload the crossword page.
+
+To update, open the script's link again.
 
 ### As a Chrome extension
 
-1. Download this project to a folder you will keep.
+1. [Download this project](https://github.com/devbanana/nyt-crossword-fixes/archive/refs/heads/main.zip) and unzip it into a folder you will keep.
 2. In Chrome, go to `chrome://extensions` and turn on Developer mode.
 3. Choose "Load unpacked" and select the folder.
 4. Reload the crossword page.
 
-After updating the files, reload the extension on the `chrome://extensions` page, then reload the crossword.
+To update, download it again and replace the files in that folder. Then reload the extension on the `chrome://extensions` page, and reload the crossword.
 
 ## Settings
 
@@ -65,9 +70,9 @@ There are seven settings near the top of `nyt-crossword-fixes.user.js`:
 
 ## If it stops working
 
-The script depends on the exact wording of the labels the page gives each square, in English. If The New York Times changes that wording, the script leaves the labels it does not recognize alone, so you hear the page's original ones.
+The script depends on the exact wording of the labels the page gives each square, in English. If The New York Times changes that wording, the script leaves the labels it does not recognize alone, so you hear the page's original ones. Apostrophe and Shift+2 also depend on how the page shows its lists of clues and its timer.
 
-If you report a problem, please include your browser, your screen reader, and what you heard compared with what you expected. Reports from NVDA and JAWS users are especially welcome.
+If you [report a problem](https://github.com/devbanana/nyt-crossword-fixes/issues), please include your browser, your screen reader, and what you heard compared with what you expected. Reports from NVDA and JAWS users are especially welcome.
 
 ## Development
 
