@@ -1,4 +1,4 @@
-# NYT Crossword Screen Reader Fixes
+# NYT Crossword Accessibility
 
 A small script that makes the New York Times crossword on nytimes.com easier to solve with a screen reader. It was developed with VoiceOver.
 
@@ -42,14 +42,14 @@ Use one of these two methods, not both.
 
 1. Install a userscript manager. This is a browser extension that runs small scripts like this one on the sites you visit. [Tampermonkey](https://www.tampermonkey.net/) works in most browsers.
 2. In Chrome, also allow it to run scripts: go to `chrome://extensions`, open the details of Tampermonkey, and turn on "Allow User Scripts".
-3. Open [the script](https://raw.githubusercontent.com/devbanana/nyt-crossword-fixes/main/nyt-crossword-fixes.user.js). Your userscript manager should offer to install it. If you see only the code, copy all of it, create a new script in your userscript manager, and replace its contents.
+3. Open [the script](https://raw.githubusercontent.com/devbanana/nyt-crossword-accessibility/main/nyt-crossword-accessibility.user.js). Your userscript manager should offer to install it. If you see only the code, copy all of it, create a new script in your userscript manager, and replace its contents.
 4. Reload the crossword page.
 
 To update, open the script's link again.
 
 ### As a Chrome extension
 
-1. [Download this project](https://github.com/devbanana/nyt-crossword-fixes/archive/refs/heads/main.zip) and unzip it into a folder you will keep.
+1. [Download this project](https://github.com/devbanana/nyt-crossword-accessibility/archive/refs/heads/main.zip) and unzip it into a folder you will keep.
 2. In Chrome, go to `chrome://extensions` and turn on Developer mode.
 3. Choose "Load unpacked" and select the folder.
 4. Reload the crossword page.
@@ -58,7 +58,7 @@ To update, download it again and replace the files in that folder. Then reload t
 
 ## Settings
 
-There are seven settings near the top of `nyt-crossword-fixes.user.js`:
+There are seven settings near the top of `nyt-crossword-accessibility.user.js`:
 
 - `CLUE_KEY`: the key that reads the current clue. The default is slash.
 - `CLUE_FIELD_KEY`: the key that opens the current clue in a text field. The default is question mark.
@@ -72,7 +72,7 @@ There are seven settings near the top of `nyt-crossword-fixes.user.js`:
 
 The script depends on the exact wording of the labels the page gives each square, in English. If The New York Times changes that wording, the script leaves the labels it does not recognize alone, so you hear the page's original ones. Apostrophe and Shift+2 also depend on how the page shows its lists of clues and its timer.
 
-If you [report a problem](https://github.com/devbanana/nyt-crossword-fixes/issues), please include your browser, your screen reader, and what you heard compared with what you expected. Reports from NVDA and JAWS users are especially welcome.
+If you [report a problem](https://github.com/devbanana/nyt-crossword-accessibility/issues), please include your browser, your screen reader, and what you heard compared with what you expected. Reports from NVDA and JAWS users are especially welcome.
 
 ## Development
 
@@ -85,7 +85,7 @@ npm test
 
 The tests cannot tell you how a screen reader will sound, so check changes on a real puzzle too.
 
-When you change the version, change it in both `nyt-crossword-fixes.user.js` and `manifest.json`. A test checks that they match.
+When you change the version, change it in both `nyt-crossword-accessibility.user.js` and `manifest.json`. A test checks that they match.
 
 ## License
 

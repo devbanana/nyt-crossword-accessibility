@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 
-const SCRIPT = readFileSync(new URL('../nyt-crossword-fixes.user.js', import.meta.url), 'utf8');
+const SCRIPT = readFileSync(new URL('../nyt-crossword-accessibility.user.js', import.meta.url), 'utf8');
 const SVG = 'http://www.w3.org/2000/svg';
 
 // Across words have 4 letters and down words have 3, so the two lengths can't be confused.

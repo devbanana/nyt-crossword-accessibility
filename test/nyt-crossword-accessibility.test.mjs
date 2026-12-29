@@ -316,7 +316,7 @@ test('the userscript header and the extension manifest agree', () => {
   const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
   const manifest = JSON.parse(read('manifest.json'));
   const header = field =>
-    [...read('nyt-crossword-fixes.user.js').matchAll(new RegExp(`^// @${field} +(.+)$`, 'gm'))]
+    [...read('nyt-crossword-accessibility.user.js').matchAll(new RegExp(`^// @${field} +(.+)$`, 'gm'))]
       .map(match => match[1]);
 
   assert.deepEqual(header('name'), [manifest.name]);

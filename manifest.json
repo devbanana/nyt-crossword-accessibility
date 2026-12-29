@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "NYT Crossword Screen Reader Fixes",
+  "name": "NYT Crossword Accessibility",
   "version": "1.0.0",
   "description": "Improves screen reader accessibility for the New York Times crossword.",
   "content_scripts": [
     {
       "matches": ["https://www.nytimes.com/crosswords/*", "https://www.nytimes.com/games/bonus/*"],
-      "js": ["nyt-crossword-fixes.user.js"],
+      "js": ["nyt-crossword-accessibility.user.js"],
       "run_at": "document_start",
       "world": "MAIN"
     }

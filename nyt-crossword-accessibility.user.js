@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         NYT Crossword Screen Reader Fixes
+// @name         NYT Crossword Accessibility
 // @namespace    https://github.com/devbanana
 // @version      1.0.0
 // @description  Improves screen reader accessibility for the New York Times crossword.
@@ -393,7 +393,7 @@
 
   // A short sound says that the word crossing a square is filled, without waiting for any speech.
 
-  const SOUND_SETTING = 'nyt-crossword-fixes:crossing-sound';
+  const SOUND_SETTING = 'nyt-crossword-accessibility:crossing-sound';
 
   // A browser that blocks sites from saving anything throws on any use of localStorage.
   let soundOn = false;

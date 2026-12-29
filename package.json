@@ -1,8 +1,8 @@
 {
-  "name": "nyt-crossword-fixes",
+  "name": "nyt-crossword-accessibility",
   "private": true,
   "license": "MIT",
-  "description": "Tests for the NYT Crossword Screen Reader Fixes script. The script itself has no dependencies.",
+  "description": "Tests for the NYT Crossword Accessibility script. The script itself has no dependencies.",
   "scripts": {
     "test": "node --test test/*.test.mjs"
   },
