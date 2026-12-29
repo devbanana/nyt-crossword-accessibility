@@ -2,7 +2,7 @@
 // @name         NYT Crossword Screen Reader Fixes
 // @namespace    https://github.com/devbanana
 // @version      1.0.0
-// @description  Letter-first square labels, aria-activedescendant grid focus, and Escape for Rebus.
+// @description  Improves screen reader accessibility for the New York Times crossword.
 // @match        https://www.nytimes.com/crosswords/*
 // @match        https://www.nytimes.com/games/bonus/*
 // @run-at       document-start
